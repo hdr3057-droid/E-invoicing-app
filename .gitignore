@@ -1,10 +1,15 @@
 node_modules/
 e-invoicing-app/
 .next/
+out/
 data/
 .env
 .env.*
 !.env.example
+!.env.production.example
+!.env.render.example
 backend/.tmp/
+.tmp/
+public/legacy/
 tools/kosit/
 tools/mustang/

@@ -1,0 +1,32 @@
+FROM eclipse-temurin:21-jre-jammy
+
+ARG KOSIT_VERSION=1.6.3
+ARG XR_VERSION=3.0.2
+ARG XR_RELEASE=2026-08-31
+ARG KOSIT_JAR_SHA256=799E64BEFCA97D4080E03608C80B85DD5A5ECC5F4AE4F35D1116EC2855B9A7C9
+ARG XR_CONFIG_SHA256=2530CD107C414511C5D0462EC10F886910395ABFCA820DB82E83D70BF01221A8
+
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /opt/kosit
+RUN curl --fail --location --retry 3 \
+      "https://repo1.maven.org/maven2/org/kosit/validator/${KOSIT_VERSION}/validator-${KOSIT_VERSION}-standalone.jar" \
+      -o validator.jar \
+    && echo "${KOSIT_JAR_SHA256}  validator.jar" | sha256sum --check --status \
+    && curl --fail --location --retry 3 \
+      "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/download/v${XR_RELEASE}/xrechnung-${XR_VERSION}-validator-configuration-${XR_RELEASE}.zip" \
+      -o rules.zip \
+    && echo "${XR_CONFIG_SHA256}  rules.zip" | sha256sum --check --status \
+    && mkdir -p /opt/kosit/config \
+    && unzip -q rules.zip -d /opt/kosit/config \
+    && test -s /opt/kosit/config/scenarios.xml \
+    && test -s /opt/kosit/config/resources/ubl/2.1/xsd/maindoc/UBL-Invoice-2.1.xsd \
+    && test -s /opt/kosit/config/resources/xrechnung-report.xsl \
+    && rm rules.zip \
+    && useradd --system --uid 10001 --home-dir /opt/kosit --shell /usr/sbin/nologin validator \
+    && chown -R validator:validator /opt/kosit
+USER 10001
+EXPOSE 8081
+HEALTHCHECK --interval=20s --timeout=3s --start-period=30s --retries=5 \
+  CMD curl --fail --silent http://127.0.0.1:8081/server/health | grep -q '>UP<' || exit 1
+ENTRYPOINT ["java", "-jar", "/opt/kosit/validator.jar", "-s", "/opt/kosit/config/scenarios.xml", "-r", "/opt/kosit/config", "-D", "-H", "0.0.0.0", "-P", "8081", "-G"]

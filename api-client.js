@@ -1,6 +1,7 @@
 (() => {
   const defaultHost=location.hostname==='localhost'?'127.0.0.1':location.hostname;
-  const base = (window.LEDGERLY_API_BASE || `${location.protocol}//${defaultHost}:3001`).replace(/\/$/, '');
+  const configured = new URLSearchParams(location.search).get('apiBase');
+  const base = (window.LEDGERLY_API_BASE || configured || `${location.protocol}//${defaultHost}:3001`).replace(/\/$/, '');
   async function request(path, options = {}) {
     const response = await fetch(`${base}${path}`, { credentials:'include', ...options, headers:{ ...(options.body && typeof options.body === 'string' ? {'content-type':'application/json'} : {}), ...(options.headers || {}) } });
     const type = response.headers.get('content-type') || '';

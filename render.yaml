@@ -1,0 +1,102 @@
+services:
+  - type: pserv
+    name: ledgerly-kosit
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    dockerfilePath: ./Dockerfile.kosit
+    dockerContext: .
+    autoDeploy: true
+
+  - type: web
+    name: ledgerly-api
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    dockerfilePath: ./Dockerfile.api
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_HOST
+        value: 0.0.0.0
+      - key: WEB_ORIGINS
+        value: https://ledgerly-frontend.onrender.com
+      - key: KOSIT_HOSTPORT
+        fromService:
+          name: ledgerly-kosit
+          type: pserv
+          property: hostport
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ledgerly-postgres
+          property: connectionString
+      - key: TRUST_PROXY
+        value: "1"
+      - key: LEDGERLY_TEMP_DIR
+        value: /tmp/ledgerly-invoices
+      - key: LEDGERLY_DOWNLOAD_TTL_MINUTES
+        value: "60"
+      - key: API_INSTANCE_COUNT
+        value: "1"
+      - key: RATE_LIMIT_HASH_KEY
+        generateValue: true
+      - key: TEMP_S3_BUCKET
+        sync: false
+      - key: TEMP_S3_PREFIX
+        value: ledgerly/temporary
+      - key: TEMP_S3_ENDPOINT
+        sync: false
+      - key: TEMP_S3_FORCE_PATH_STYLE
+        value: "false"
+      - key: LEDGERLY_ENCRYPTION_KEY
+        generateValue: true
+      - key: BACKUP_S3_BUCKET
+        sync: false
+      - key: BACKUP_S3_PREFIX
+        value: ledgerly/database
+      - key: BACKUP_S3_RETENTION
+        value: "35"
+      - key: BACKUP_ENCRYPTION_PASSWORD
+        sync: false
+      - key: BACKUP_INTERVAL_HOURS
+        value: "24"
+      - key: AWS_REGION
+        value: eu-central-1
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_BUSINESS_MONTH
+        sync: false
+      - key: STRIPE_PRICE_BUSINESS_YEAR
+        sync: false
+      - key: STRIPE_PRICE_SCALE_MONTH
+        sync: false
+      - key: STRIPE_PRICE_SCALE_YEAR
+        sync: false
+
+  - type: web
+    name: ledgerly-frontend
+    runtime: static
+    buildCommand: npm ci && npm run build:web
+    staticPublishPath: ./out
+    autoDeploy: true
+    envVars:
+      - key: NEXT_PUBLIC_API_URL
+        value: https://ledgerly-api.onrender.com
+
+databases:
+  - name: ledgerly-postgres
+    databaseName: ledgerly
+    user: ledgerly
+    region: frankfurt
+    plan: 0.5c-1g
+    postgresMajorVersion: "16"
+    ipAllowList: []

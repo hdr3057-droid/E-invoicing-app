@@ -5,16 +5,23 @@ const projectRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const bundledJar = join(projectRoot, 'tools', 'kosit', 'validator-1.6.3-standalone.jar');
 const bundledScenarios = join(projectRoot, 'tools', 'kosit', 'xrechnung-3.0.2', 'scenarios.xml');
 const bundledRepository = join(projectRoot, 'tools', 'kosit', 'xrechnung-3.0.2');
+function validatorBaseUrl(){
+  if(process.env.KOSIT_URL)return process.env.KOSIT_URL.replace(/\/$/,'');
+  if(process.env.KOSIT_HOSTPORT)return `http://${process.env.KOSIT_HOSTPORT}`;
+  return 'http://127.0.0.1:8081';
+}
 
 export async function getValidatorStatus() {
   const jar = process.env.KOSIT_VALIDATOR_JAR || bundledJar;
   const scenarios = process.env.KOSIT_SCENARIOS || bundledScenarios;
   const repository = process.env.KOSIT_REPOSITORY || bundledRepository;
-  const configured = Boolean(process.env.KOSIT_DISABLED !== 'true' && existsSync(jar) && existsSync(scenarios) && existsSync(repository));
-  const url=process.env.KOSIT_URL || 'http://127.0.0.1:8081';
+  const url=validatorBaseUrl();
+  const remoteServiceConfigured=Boolean(process.env.KOSIT_URL||process.env.KOSIT_HOSTPORT);
+  const localAssetsConfigured=existsSync(jar)&&existsSync(scenarios)&&existsSync(repository);
+  const configured=Boolean(process.env.KOSIT_DISABLED!=='true'&&(remoteServiceConfigured||localAssetsConfigured));
   let running=false;
   if(configured){try{const response=await fetch(`${url.replace(/\/$/,'')}/server/health`,{signal:AbortSignal.timeout(2_000)});const status=response.ok?await response.text():'';running=response.ok&&/<(?:[\w.-]+:)?status>UP<\//i.test(status);}catch{}}
-  return { configured, running, engine: 'KoSIT Validator 1.6.3', ruleset: process.env.KOSIT_RULESET_ID || 'XRechnung 3.0.2 · 2026-08-31', url };
+  return { configured, running, engine: 'KoSIT Validator 1.6.3', ruleset: process.env.KOSIT_RULESET_ID || 'XRechnung 3.0.2 · 2026-08-31' };
 }
 
 function detectFormat(xml) {
@@ -35,7 +42,8 @@ export async function validateXml(xml, requestedFormat = '') {
   const detected = detectFormat(xml);
   const selected=String(requestedFormat).toLowerCase();
   if (selected && ((selected.includes('ubl') && detected!=='xrechnung-ubl') || (selected.includes('cii') && detected!=='cii') || (selected.includes('zugferd') && detected!=='cii'))) throw Object.assign(new Error('Selected format does not match the XML document.'), { status: 400 });
-  const { configured, ruleset, url } = await getValidatorStatus();
+  const { configured, ruleset } = await getValidatorStatus();
+  const url=validatorBaseUrl();
   const jar = process.env.KOSIT_VALIDATOR_JAR || bundledJar;
   const scenarios = process.env.KOSIT_SCENARIOS || bundledScenarios;
   const repository = process.env.KOSIT_REPOSITORY || bundledRepository;
